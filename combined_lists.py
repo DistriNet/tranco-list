@@ -173,6 +173,8 @@ def rescale_rank(rank, max_rank_of_input, min_rank_of_output, max_rank_of_output
     Rescale a given rank to the min/max range provided
     This makes sure that shorter lists are not given a higher importance.
     """
+    if max_rank_of_input <= 1:
+        return min_rank_of_output
     return min_rank_of_output + (rank - 1)*((max_rank_of_output-min_rank_of_output)/(max_rank_of_input - 1))
 
 def borda_count_fp(fps, list_prefix):
@@ -344,9 +346,13 @@ def count_presence_in_fps(fps, prefix):
     """ Counts of occurrences in given files with domains """
     presence = {}
     for fp in fps:
-        lst = generate_prefix_items_s3(fp, prefix)
+        if USE_S3:
+            lst = generate_prefix_items_s3(fp, prefix)
+        else:
+            lst = generate_prefix_items_file(fp, prefix)
         for i in lst:
-            count_dict(presence, i, 1)
+            count_dict(presence, i[1], 1)
+    return presence
 
 def count_presence_in_sets(sets,):
     """ Counts of occurrences in given sets """
@@ -358,7 +364,10 @@ def count_presence_in_sets(sets,):
 
 def items_in_any_list(fps, prefix):
     """ Find domains that appear in any of the given lists """
-    return set.union(*map(set, [[i[1] for i in generate_prefix_items_s3(fp, prefix)] for fp in fps]))
+    if not fps:
+        return set()
+    reader = generate_prefix_items_s3 if USE_S3 else generate_prefix_items_file
+    return set.union(*({i[1] for i in reader(fp, prefix)} for fp in fps))
 
 def generate_filter_minimum_presence(fps, prefix, minimum):
     """ An item should appear on all the lists """
